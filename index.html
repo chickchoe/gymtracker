@@ -42,7 +42,7 @@ svg{width:100%;height:auto;display:block}
 <h1>🏋️ Gym Tracker</h1>
 <nav id="nav"></nav>
 <div id="view"></div>
-<div style="text-align:center;margin-top:24px;font-size:12px;color:var(--mut)">Phiên bản 4</div>
+<div style="text-align:center;margin-top:24px;font-size:12px;color:var(--mut)">Phiên bản 5</div>
 </main>
 <script>
 (function(){
@@ -53,12 +53,13 @@ var DEF={days:[
 {name:'Ngày 3',ex:['Leg press','Seated cable row','Lateral raise máy','Triceps pushdown']},
 {name:'Ngày 4',ex:['Leg curl','Chest press','Barbell row','Biceps curl cáp']}
 ],logs:[]};
-var S=load(),tab='log',day=0,sel='',toastT;
+var S=load(),tab='log',day=0,sel='',toastT,curDate='';
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days&&s.logs)return s}catch(e){}return JSON.parse(JSON.stringify(DEF))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function last(ex){for(var i=S.logs.length-1;i>=0;i--){var s=S.logs[i].sets[ex];if(s&&s.length)return s}return null}
+function last(ex,d,n){for(var i=S.logs.length-1;i>=0;i--){if(S.logs[i].date===d&&S.logs[i].day===n)continue;var s=S.logs[i].sets[ex];if(s&&s.length)return s}return null}
+function findLog(d,n){for(var i=0;i<S.logs.length;i++){if(S.logs[i].date===d&&S.logs[i].day===n)return S.logs[i]}return null}
 function fmt(sets){return sets.map(function(x){return x.w+'×'+x.r}).join(', ')}
 function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);clearTimeout(toastT);toastT=setTimeout(function(){t.remove()},1800)}
 var TABS=[['log','Tập'],['prog','Tiến trình'],['hist','Lịch sử'],['set','Cài đặt']];
@@ -68,19 +69,20 @@ function render(){nav();var v=document.getElementById('view');v.innerHTML='';({l
 function vLog(v){
  var h='<div class="days">';
  S.days.forEach(function(d,i){h+='<button class="chip'+(i===day?' on':'')+'" data-d="'+i+'">'+esc(d.name)+'</button>'});
- h+='</div><input type="date" id="dt" value="'+today()+'" style="margin-bottom:10px">';
+ h+='</div><input type="date" id="dt" value="'+(curDate||today())+'" style="margin-bottom:10px">';
  S.days[day].ex.forEach(function(ex,ei){
-  var l=last(ex);
+  var cd=curDate||today(),dn0=S.days[day].name,cur=findLog(cd,dn0),c=cur&&cur.sets[ex],l=last(ex,cd,dn0);
   h+='<div class="card"><h3>'+esc(ex)+'</h3><div class="hint">'+(l?'Lần trước: '+esc(fmt(l)):'Chưa có dữ liệu')+'</div>';
   for(var s=0;s<3;s++){
    var p=l&&l[s]?l[s]:{w:'',r:''};
-   h+='<div class="row"><span>S'+(s+1)+'</span><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" data-e="'+ei+'" data-s="'+s+'" data-k="w"><input type="number" inputmode="numeric" min="0" placeholder="0" data-e="'+ei+'" data-s="'+s+'" data-k="r"></div>';
+   h+='<div class="row"><span>S'+(s+1)+'</span><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="0" value="'+(c&&c[s]?c[s].w:'')+'" data-e="'+ei+'" data-s="'+s+'" data-k="w"><input type="number" inputmode="numeric" min="0" placeholder="0" value="'+(c&&c[s]?c[s].r:'')+'" data-e="'+ei+'" data-s="'+s+'" data-k="r"></div>';
   }
   h+='</div>';
  });
  h+='<button class="btn" id="sv">Lưu buổi tập</button>';
  v.innerHTML=h;
  v.querySelectorAll('.chip').forEach(function(b){b.onclick=function(){day=+b.dataset.d;render()}});
+ document.getElementById('dt').onchange=function(e){curDate=e.target.value;render()};
  document.getElementById('sv').onclick=function(){
   var sets={},any=false;
   S.days[day].ex.forEach(function(ex,ei){
@@ -93,7 +95,7 @@ function vLog(v){
    if(arr.length){sets[ex]=arr;any=true}
   });
   if(!any){toast('Nhập ít nhất 1 set nhé');return}
-  S.logs.push({date:document.getElementById('dt').value||today(),day:S.days[day].name,sets:sets});
+  var dd=document.getElementById('dt').value||today(),dn=S.days[day].name;S.logs=S.logs.filter(function(x){return !(x.date===dd&&x.day===dn)});S.logs.push({date:dd,day:dn,sets:sets});
   S.logs.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   save();toast('Đã lưu ✓');render();
  };
